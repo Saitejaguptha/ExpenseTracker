@@ -57,3 +57,15 @@ def main() -> None:
         mcp.run(transport="streamable-http", host=HTTP_HOST, port=settings.mcp_http_port)
     else:
         mcp.run()
+
+
+def _build_entrypoint() -> MCPServer | None:
+    """Create a module-level server instance when environment settings are available."""
+    try:
+        settings = load_settings()
+    except ConfigError:
+        return None
+    return create_server(settings, ExpenseDatabase(create_supabase_client(settings)), http=False)
+
+
+mcp = _build_entrypoint()
