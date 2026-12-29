@@ -22,25 +22,25 @@ def register_resources(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) 
         """All registered users."""
         return ok(db.list_users())
 
-    @mcp.resource("expenses://categories", mime_type=JSON)
+    @mcp.resource("expenses://user/{user}/categories", mime_type=JSON)
     @json_resource
-    def categories() -> ApiResponse[list[Category]]:
-        """The default user's expense categories."""
-        return ok(db.list_categories(db.resolve_user().id))
+    def categories(user: str) -> ApiResponse[list[Category]]:
+        """The given user's expense categories."""
+        return ok(db.list_categories(db.resolve_user(user).id))
 
-    @mcp.resource("expenses://summary/current-month", mime_type=JSON)
+    @mcp.resource("expenses://user/{user}/summary/current-month", mime_type=JSON)
     @json_resource
-    def current_month_summary() -> ApiResponse[MonthSummary]:
-        """This month's spending: total and breakdown per category."""
+    def current_month_summary(user: str) -> ApiResponse[MonthSummary]:
+        """This month's spending for the given user: total and breakdown per category."""
         month = month_start(today(settings.timezone))
-        by_category = db.summarize(db.resolve_user().id, month, month_end(month))
+        by_category = db.summarize(db.resolve_user(user).id, month, month_end(month))
         total = sum((row.total for row in by_category), Decimal(0))
         count = sum(row.count for row in by_category)
         summary = MonthSummary(month=month, total=total, by_category=by_category)
         return ok(summary, count=count)
 
-    @mcp.resource("expenses://recent", mime_type=JSON)
+    @mcp.resource("expenses://user/{user}/recent", mime_type=JSON)
     @json_resource
-    def recent_expenses() -> ApiResponse[list[Expense]]:
-        """The 10 most recent expenses for the default user."""
-        return ok(db.recent_expenses(db.resolve_user().id, RECENT_LIMIT))
+    def recent_expenses(user: str) -> ApiResponse[list[Expense]]:
+        """The 10 most recent expenses for the given user."""
+        return ok(db.recent_expenses(db.resolve_user(user).id, RECENT_LIMIT))

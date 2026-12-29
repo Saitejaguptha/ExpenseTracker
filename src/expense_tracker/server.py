@@ -18,8 +18,10 @@ from expense_tracker.utils.responses import JsonMCPServer
 HTTP_HOST = "0.0.0.0"
 
 INSTRUCTIONS = (
-    "Record and search personal expenses, and manage their categories and monthly budgets. "
+    "Record and search personal expenses per user, and manage their categories and monthly budgets. "
     "Every result is JSON: success, data, count, error. Amounts are decimal text. "
+    "Pass the user's username as 'user' to expense, category, and budget tools "
+    "(create the user first with register_user if needed). "
     "Use get_recent_expenses or search_expenses to find the id of an expense."
 )
 

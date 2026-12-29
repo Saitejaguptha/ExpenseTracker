@@ -8,7 +8,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BeforeValidator, Field
 
 from expense_tracker.config import Settings
-from expense_tracker.db import DEFAULT_USER, ExpenseDatabase
+from expense_tracker.db import ExpenseDatabase
 from expense_tracker.models import (
     AmountInput,
     Budget,
@@ -42,7 +42,7 @@ CHANGES = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempoten
 
 UserArg = Annotated[
     UserInput,
-    Field(description="Username registered via register_user. Defaults to 'local'"),
+    Field(description="Username registered via register_user"),
 ]
 BudgetCategory = Annotated[
     CategoryInput | None,
@@ -72,12 +72,12 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=ADDS)
     def add_expense(
+        user: UserArg,
         amount: Annotated[AmountInput, Field(description="Positive amount, at most 2 decimal places")],
         category: Annotated[CategoryInput, Field(description="Existing category name, any case")],
         date: Annotated[OptionalDateInput, Field(description="YYYY-MM-DD or DD-MM-YYYY. Defaults to today")] = None,
         payment_method: Annotated[PaymentMethod | None, Field(description="How it was paid, if known")] = None,
         note: Annotated[NoteInput, Field(description="What it was for")] = "",
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[Expense]:
         """Record one new expense. If the category does not exist the error lists the ones that do."""
         user_id = db.resolve_user(user).id
@@ -93,12 +93,12 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=READ_ONLY)
     def get_recent_expenses(
+        user: UserArg,
         limit: Annotated[
             int,
             Field(ge=1, le=100, description="Number of recent expenses to return (1-100)"),
             BeforeValidator(reject_bool),
         ] = 10,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[list[Expense]]:
         """Get the most recent expenses with their ids. Use this to find an expense's id before updating or deleting."""
         user_id = db.resolve_user(user).id
@@ -106,9 +106,9 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=READ_ONLY)
     def search_expenses(
+        user: UserArg,
         from_date: Annotated[DateInput, Field(description="First day, YYYY-MM-DD or DD-MM-YYYY")],
         to_date: Annotated[DateInput, Field(description="Last day, included. YYYY-MM-DD or DD-MM-YYYY")],
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[ExpenseSearch]:
         """Get every expense between two dates, both included, newest first, with the total."""
         check_date_range(from_date, to_date)
@@ -120,13 +120,13 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=CHANGES)
     def update_expense(
+        user: UserArg,
         expense_id: Annotated[IdInput, Field(description="Id from get_recent_expenses or search_expenses")],
         amount: Annotated[AmountInput | None, Field(description="New amount")] = None,
         category: Annotated[CategoryInput | None, Field(description="New category, must exist")] = None,
         date: Annotated[OptionalDateInput, Field(description="New date, YYYY-MM-DD or DD-MM-YYYY")] = None,
         payment_method: Annotated[PaymentMethod | None, Field(description="New payment method")] = None,
         note: Annotated[NoteInput | None, Field(description="New note. An empty string clears it")] = None,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[Expense]:
         """Change an existing expense. Only the fields you pass are changed."""
         user_id = db.resolve_user(user).id
@@ -145,12 +145,12 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=CHANGES)
     def delete_expenses(
+        user: UserArg,
         ids: Annotated[
             list[IdInput] | None, Field(max_length=MAX_IDS, description="Ids of the expenses to delete")
         ] = None,
         from_date: Annotated[OptionalDateInput, Field(description="First day to delete. Needs to_date")] = None,
         to_date: Annotated[OptionalDateInput, Field(description="Last day to delete, included. Needs from_date")] = None,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[DeletedExpenses]:
         """Delete expenses, chosen EITHER by ids OR by a date range (from_date and to_date), never both."""
         check_delete_target(ids, from_date, to_date)
@@ -163,8 +163,8 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=ADDS)
     def add_category(
+        user: UserArg,
         name: Annotated[CategoryInput, Field(description="Name of the new category")],
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[Category]:
         """Create an expense category for the user."""
         user_id = db.resolve_user(user).id
@@ -172,10 +172,10 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=CHANGES)
     def set_monthly_budget(
+        user: UserArg,
         amount: Annotated[AmountInput, Field(description="Spending limit for the month")],
         month: Annotated[OptionalMonthInput, Field(description="YYYY-MM. Defaults to this month")] = None,
         category: BudgetCategory = None,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[Budget]:
         """Set the budget for one month, or replace it if there is one. It does not repeat in later months."""
         user_id = db.resolve_user(user).id
@@ -189,8 +189,8 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=READ_ONLY)
     def check_monthly_budget(
+        user: UserArg,
         month: Annotated[OptionalMonthInput, Field(description="YYYY-MM. Defaults to this month")] = None,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[list[BudgetStatus]]:
         """Show each budget of a month with the amount spent, the amount left and whether it is exceeded."""
         user_id = db.resolve_user(user).id
@@ -198,9 +198,9 @@ def register_tools(mcp: MCPServer, db: ExpenseDatabase, settings: Settings) -> N
 
     @mcp.tool(annotations=CHANGES)
     def delete_monthly_budget(
+        user: UserArg,
         month: Annotated[MonthInput, Field(description="Month of the budget, YYYY-MM")],
         category: BudgetCategory = None,
-        user: UserArg = DEFAULT_USER,
     ) -> ApiResponse[Budget]:
         """Delete one month's budget. The expenses stay. To undo, set the returned amount again."""
         user_id = db.resolve_user(user).id

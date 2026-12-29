@@ -32,20 +32,20 @@ def register_prompts(mcp: MCPServer, settings: Settings) -> None:
             "## Tools\n"
             "- list_users(): List all registered users and their usernames.\n"
             "- register_user(username, display_name?): Register a new user with isolated data.\n"
-            "- add_expense(amount, category, date?, payment_method?, note?, user?): Record an expense.\n"
-            "- get_recent_expenses(limit=10, user?): Get the latest expenses with their ids.\n"
-            "- search_expenses(from_date, to_date, user?): Get all expenses in a date range and their total.\n"
-            "- update_expense(expense_id, amount?, category?, date?, payment_method?, note?, user?): Update fields.\n"
-            "- delete_expenses(ids?, from_date?, to_date?, user?): Soft-delete by ids OR by date range.\n"
-            "- add_category(name, user?): Create a new category for the user.\n"
-            "- set_monthly_budget(amount, month?, category?, user?): Set or replace a monthly budget.\n"
-            "- check_monthly_budget(month?, user?): View budgets, spent, remaining, and whether exceeded.\n"
-            "- delete_monthly_budget(month, category?, user?): Delete a month's overall or category budget.\n\n"
+            "- add_expense(user, amount, category, date?, payment_method?, note?): Record an expense.\n"
+            "- get_recent_expenses(user, limit=10): Get the latest expenses with their ids.\n"
+            "- search_expenses(user, from_date, to_date): Get all expenses in a date range and their total.\n"
+            "- update_expense(user, expense_id, amount?, category?, date?, payment_method?, note?): Update fields.\n"
+            "- delete_expenses(user, ids?, from_date?, to_date?): Soft-delete by ids OR by date range.\n"
+            "- add_category(user, name): Create a new category for the user.\n"
+            "- set_monthly_budget(user, amount, month?, category?): Set or replace a monthly budget.\n"
+            "- check_monthly_budget(user, month?): View budgets, spent, remaining, and whether exceeded.\n"
+            "- delete_monthly_budget(user, month, category?): Delete a month's overall or category budget.\n\n"
             "## Resources\n"
             "- expenses://users: List all registered users.\n"
-            "- expenses://categories: List available categories for the default user.\n"
-            "- expenses://recent: Last 10 expenses for the default user.\n"
-            "- expenses://summary/current-month: Current month total and per-category breakdown.\n\n"
+            "- expenses://user/{user}/categories: List available categories for the given user.\n"
+            "- expenses://user/{user}/recent: Last 10 expenses for the given user.\n"
+            "- expenses://user/{user}/summary/current-month: Current month total and per-category breakdown for the given user.\n\n"
             "## Workflows & Error Recovery\n"
             "0. Missing user (NOT_FOUND on any tool when passing user=...):\n"
             "   - Call list_users() to check existing usernames, or register_user(username=..., display_name=...) "
@@ -74,12 +74,13 @@ def register_prompts(mcp: MCPServer, settings: Settings) -> None:
         )
 
     @mcp.prompt()
-    def monthly_spending_review(month: str = "") -> str:
-        """Review a month's spending against the month before. month is YYYY-MM, default this month."""
+    def monthly_spending_review(user: str, month: str = "") -> str:
+        """Review a user's spending for a month against the month before. month is YYYY-MM, default this month."""
         start = month_or_current(month)
         previous_end = start - timedelta(days=1)
         return (
-            f"Today is {today(settings.timezone)}. Review my spending for {start:%Y-%m}.\n"
+            f"Today is {today(settings.timezone)}. Review spending for user '{user}' for {start:%Y-%m} "
+            f"(pass user='{user}' to all tool calls).\n"
             f"1. Call search_expenses from {start} to {month_end(start)}, and again from "
             f"{month_start(previous_end)} to {previous_end} for comparison.\n"
             f"2. Call check_monthly_budget for {start:%Y-%m}.\n"
@@ -90,13 +91,14 @@ def register_prompts(mcp: MCPServer, settings: Settings) -> None:
         )
 
     @mcp.prompt()
-    def budget_planning(month: str = "") -> str:
-        """Plan budgets for a month from recent spending. month is YYYY-MM, default this month."""
+    def budget_planning(user: str, month: str = "") -> str:
+        """Plan budgets for a user's month from recent spending. month is YYYY-MM, default this month."""
         start = month_or_current(month)
         history_end = start - timedelta(days=1)
         history_start = month_start(month_start(month_start(history_end) - timedelta(days=1)) - timedelta(days=1))
         return (
-            f"Today is {today(settings.timezone)}. Help me plan my budget for {start:%Y-%m}.\n"
+            f"Today is {today(settings.timezone)}. Help plan the budget for user '{user}' for {start:%Y-%m} "
+            f"(pass user='{user}' to all tool calls).\n"
             f"1. Call search_expenses from {history_start} to {history_end} (the three months before) and "
             "work out the monthly average per category.\n"
             f"2. Call check_monthly_budget for {start:%Y-%m} to see the budgets already set.\n"
@@ -105,12 +107,13 @@ def register_prompts(mcp: MCPServer, settings: Settings) -> None:
         )
 
     @mcp.prompt()
-    def find_unusual_expenses(month: str = "") -> str:
-        """Look for unusual expenses in a month. month is YYYY-MM, default this month."""
+    def find_unusual_expenses(user: str, month: str = "") -> str:
+        """Look for unusual expenses for a user in a month. month is YYYY-MM, default this month."""
         start = month_or_current(month)
         history_start = month_start(month_start(start - timedelta(days=1)) - timedelta(days=1))
         return (
-            f"Today is {today(settings.timezone)}. Look for unusual expenses in {start:%Y-%m}.\n"
+            f"Today is {today(settings.timezone)}. Look for unusual expenses for user '{user}' in {start:%Y-%m} "
+            f"(pass user='{user}' to all tool calls).\n"
             f"1. Call search_expenses from {history_start} to {month_end(start)}. Treat the months before "
             f"{start:%Y-%m} as what is normal.\n"
             "2. Point out amounts far above normal for their category, possible duplicates (same amount and "

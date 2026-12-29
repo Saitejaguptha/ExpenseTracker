@@ -61,8 +61,8 @@ Edit Config), then restart the app. If it cannot find `uv`, use its full path.
 | `add_category` | Create a new expense category |
 | `set_monthly_budget`, `check_monthly_budget`, `delete_monthly_budget` | A budget for one month, overall or per category |
 
-- **Resources:** `expenses://users`, `expenses://categories`, `expenses://summary/current-month`,
-  `expenses://recent`
+- **Resources:** `expenses://users`, `expenses://user/{user}/categories`, `expenses://user/{user}/summary/current-month`,
+  `expenses://user/{user}/recent`
 - **Prompts:** `server_guide`, `user_guide`, `code_review`, `monthly_spending_review`, `budget_planning`, `find_unusual_expenses`
 
 Dates can be given as `YYYY-MM-DD` or `DD-MM-YYYY`, and months as `YYYY-MM`.

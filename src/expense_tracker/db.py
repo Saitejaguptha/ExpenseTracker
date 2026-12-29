@@ -15,7 +15,6 @@ from expense_tracker.utils.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_USER = "local"
 DEFAULT_CATEGORIES = (
     "Food",
     "Transport",
@@ -135,10 +134,11 @@ class ExpenseDatabase:
         )
         return [User.model_validate(row) for row in rows]
 
-    def resolve_user(self, username: str = DEFAULT_USER) -> User:
+    def resolve_user(self, username: str) -> User:
         """Find an active user by username, ignoring case."""
+        target = username.strip().lower()
         for user in self.list_users():
-            if user.username.lower() == username.lower():
+            if user.username.lower() == target:
                 return user
         raise AppError(ErrorCode.NOT_FOUND, f"No user named '{username}'. Call register_user first.")
 
